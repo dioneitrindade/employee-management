@@ -1,0 +1,415 @@
+openapi: 3.0.3
+info:
+  title: Employee Management API
+  description: API de gestão de colaboradores, departamentos e cargos.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+
+paths:
+  /employees:
+    get:
+      tags: [Employees]
+      operationId: listEmployees
+      summary: Lista colaboradores
+      responses:
+        '200':
+          $ref: '#/components/responses/EmployeesOK'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags: [Employees]
+      operationId: createEmployee
+      summary: Cria um colaborador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEmployeeRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/EmployeeCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /employees/{id}:
+    delete:
+      tags: [Employees]
+      operationId: deleteEmployee
+      summary: Remove um colaborador
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '204':
+          description: Colaborador excluído
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /employees/search:
+    get:
+      tags: [Employees]
+      operationId: searchEmployees
+      summary: Pesquisa colaboradores por departamento
+      parameters:
+        - name: department
+          in: query
+          required: true
+          description: Nome ou código do departamento
+          schema:
+            type: string
+            example: RH
+      responses:
+        '200':
+          $ref: '#/components/responses/EmployeesOK'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /departments:
+    post:
+      tags: [Departments]
+      operationId: createDepartment
+      summary: Cria um departamento
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDepartmentRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/DepartmentCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /positions:
+    post:
+      tags: [Positions]
+      operationId: createPosition
+      summary: Cria um cargo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePositionRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/PositionCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  parameters:
+    EmployeeId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+  schemas:
+    Employee:
+      type: object
+      required: [id, name, email, departmentId, positionId, createdAt, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        email:
+          type: string
+          format: email
+        departmentId:
+          type: integer
+          format: int64
+        positionId:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+
+    CreateEmployeeRequest:
+      type: object
+      required: [name, email, departmentId, positionId, status]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        email:
+          type: string
+          format: email
+        departmentId:
+          type: integer
+          format: int64
+        positionId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+
+    Department:
+      type: object
+      required: [id, name, costCenterCode]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        costCenterCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+
+    CreateDepartmentRequest:
+      type: object
+      required: [name, costCenterCode]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        costCenterCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+
+    Position:
+      type: object
+      required: [id, title, level]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        level:
+          type: string
+          enum: [Junior, Pleno, 'Sênior']
+
+    CreatePositionRequest:
+      type: object
+      required: [title, level]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        level:
+          type: string
+          enum: [Junior, Pleno, 'Sênior']
+
+    EmployeeList:
+      type: array
+      items:
+        $ref: '#/components/schemas/Employee'
+
+    Violation:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    ProblemDetails:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        violations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Violation'
+
+  responses:
+    EmployeesOK:
+      description: Lista de colaboradores
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/EmployeeList'
+
+    EmployeeCreated:
+      description: Colaborador criado
+      headers:
+        Location:
+          description: URI do colaborador criado
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Employee'
+
+    DepartmentCreated:
+      description: Departamento criado
+      headers:
+        Location:
+          description: URI do departamento criado
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Department'
+
+    PositionCreated:
+      description: Cargo criado
+      headers:
+        Location:
+          description: URI do cargo criado
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Position'
+
+    BadRequest:
+      description: Requisição inválida
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    Unauthorized:
+      description: Não autenticado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    Forbidden:
+      description: Não autorizado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    NotFound:
+      description: Recurso não encontrado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    Conflict:
+      description: Conflito de dados ou estado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    UnprocessableEntity:
+      description: Regras de negócio impedem o processamento
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    InternalServerError:
+      description: Falha interna
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
+    ServiceUnavailable:
+      description: Serviço ou dependência temporariamente indisponível
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
