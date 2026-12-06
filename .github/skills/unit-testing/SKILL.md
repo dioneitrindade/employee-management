@@ -9,70 +9,74 @@ Use esta skill quando a tarefa solicitar criar, ampliar, revisar ou executar tes
 
 ## Escopo
 
-- Esta skill contém instruções para testes. Criar, consultar ou executar a skill, por si só, **não altera código de produção, dependências ou configuração**.
+- Esta skill contém instruções para testes. Criar, consultar ou executar a skill, por si só, não altera código de produção, dependências ou configuração.
 - Implemente somente os testes solicitados, salvo autorização explícita para alterar código de produção ou build.
-- Preserve a arquitetura hexagonal e os princípios SOLID nos testes: teste comportamento e contratos, sem acoplar domínio a Spring, JPA, Kafka ou detalhes internos desnecessários.
-- O projeto usa Java 17, Maven, Spring Boot 3.4.x, JUnit 5 e `spring-boot-starter-test`; use as dependências já existentes antes de propor novas.
+- Preserve a arquitetura hexagonal e os princípios SOLID nos testes.
+- O projeto usa Java 17, Maven, Spring Boot 3.4.x, JUnit 5 e `spring-boot-starter-test`.
 
 ## Testes unitários obrigatórios
 
-### Domínio
+- Domínio: cubra invariantes, estados válidos, transições, validações e casos-limite.
+- Serviços de aplicação: cubra sucesso, falhas, entidades ausentes, persistência falha e ausência de eventos em operações inválidas.
+- Use mocks/fakes dos ports de saída e mantenha os testes independentes de banco, Kafka e Spring.
+- Verifique interações relevantes e a ordem entre persistência e publicação, sem testar detalhes internos triviais.
 
-- Cubra regras e invariantes do domínio: estados válidos, transições, validações, casos-limite e resultados de sucesso/falha.
-- Mantenha os testes puros e rápidos, sem iniciar Spring, abrir banco ou conectar a Kafka.
-- Use nomes descritivos no padrão `deve<Resultado>Quando<Cenario>` ou equivalente consistente com o projeto.
-- Verifique resultados observáveis e exceções esperadas; evite testar detalhes de implementação.
+## Testes de integração
 
-### Serviços de aplicação
+- Persistência deve ser validada contra banco real; prefira Testcontainers ao H2 quando houver Docker e o banco alvo exigir compatibilidade específica.
+- H2 pode ser usado em testes locais rápidos, mas não substitui a validação de SQL/dialeto diferente do ambiente real.
+- Isole dados, use schemas/transações limpas e não declare integração real sem execução efetiva.
 
-- Cubra caminhos de sucesso, falhas e cenários de fronteira dos casos de uso.
-- Use mocks/fakes dos ports de entrada e saída para isolar os serviços da infraestrutura.
-- Verifique interações relevantes com ports, incluindo ordem quando for requisito funcional (por exemplo, persistência antes de enfileirar evento).
-- Cubra cenários como entidade ausente, persistência falha, duplicidade, transição repetida e ausência de publicação quando a operação falha.
-- Evite mockar o objeto sob teste, métodos triviais ou tipos de valor sem comportamento relevante.
+## Testes de eventos
 
-## Testes de integração com banco real
+- Teste publicação após criação, transição ACTIVE -> INACTIVE, ausência em falhas e repetição.
+- Valide contratos: `eventId`, `eventType`, `eventVersion`, `occurredAt`, `employeeId` e status anterior/novo.
+- Teste consumidores, idempotência por `eventId`, persistência antes do ack e falhas/retry/DLT.
+- Não confunda mocks com broker real.
 
-- Testes de integração de persistência devem validar o mapeamento e comportamento contra um banco real, preferencialmente com Testcontainers e a mesma família/versão de banco usada nos ambientes alvo.
-- Para o projeto, H2 pode continuar sendo útil em testes rápidos ou locais, mas não o trate como substituto integral de um banco real quando a compatibilidade de SQL, constraints, transações ou dialeto for importante.
-- Testcontainers requer Docker disponível. Se o ambiente não tiver Docker, reporte a limitação claramente e não declare que o teste de integração executou.
-- Não use mocks de repositório como evidência de teste de integração com banco.
-- Isole estado entre testes, use dados independentes e limpe recursos/container de maneira confiável.
-- Não altere configuração de produção, banco ou dependências somente para executar testes, sem solicitação explícita.
+## Cobertura com JaCoCo
 
-## Testes de eventos assíncronos
+- Meta mínima sugerida: cobertura de linha de 80%.
+- Configure JaCoCo no Maven com `prepare-agent`, `report` e `check`.
+- O relatório HTML é gerado em `target/site/jacoco/index.html`.
+- A regra deve falhar o build no ciclo `verify` quando a cobertura de linhas agregada estiver abaixo de 0.80.
+- Não reduza artificialmente o conjunto de classes analisadas nem ignore classes relevantes para atingir a meta.
+- Domínio e serviços de aplicação devem ser analisados separadamente além do agregado.
 
-Quando houver produtores/consumidores Kafka na implementação:
+### Configuração Maven aplicada
 
-- Teste unitariamente que os casos de uso gravam/publicam os eventos esperados somente após sucesso; garanta que falhas e transições repetidas não criem eventos indevidos.
-- Valide payloads, `eventId`, tipo/versão, timestamp, chave da mensagem e campos mínimos, sem dados pessoais desnecessários.
-- Teste consumidores quanto a persistência do histórico, logs/contexto relevante quando viável, idempotência de mensagens duplicadas, falhas e política de retry/DLT.
-- Adicione testes de integração de publicação e consumo usando broker de teste, por exemplo `spring-kafka-test` ou Testcontainers Kafka, conforme compatibilidade e infraestrutura do projeto.
-- Verifique que a persistência durável ocorre antes do ack/commit do offset.
-- Não confunda testes com mocks com uma validação real de Kafka. Descreva claramente o nível de teste executado.
-- Não dependa de serviço Kafka externo compartilhado nos testes automatizados.
+O plugin JaCoCo 0.8.12 é configurado no `pom.xml` com:
 
-## Cobertura
+- instrumentação antes dos testes;
+- relatório no ciclo `verify`;
+- regra `LINE/COVEREDRATIO/minimum=0.80` no bundle.
 
-- Busque cobertura mínima de **80%** como meta sugerida, priorizando cobertura de linhas e branches de domínio e serviços de aplicação.
-- Trate 80% como objetivo de qualidade, não como motivo para testes frágeis, artificiais ou que cubram apenas linhas sem validar comportamento.
-- Identifique lacunas por classe/pacote e cubra branches relevantes, especialmente erros, validações, estado ausente e transições.
-- Não ignore classes ou reduza o escopo do relatório para aparentar atingir o limite. Se uma exclusão for tecnicamente necessária, justifique e documente.
-- Se o projeto ainda não tiver ferramenta de cobertura configurada, não altere o build sem autorização; reporte a configuração necessária ou use o mecanismo já disponível.
-- Nunca afirme que a cobertura atingiu 80% sem executar relatório de cobertura e confirmar os números.
+### Como executar e medir
+
+```bash
+mvn clean test
+mvn clean test jacoco:report
+mvn clean verify
+```
+
+- `mvn clean test`: executa os testes unitários.
+- `mvn clean test jacoco:report`: executa unitários e gera o relatório JaCoCo em `target/site/jacoco/index.html`.
+- `mvn clean verify`: executa o ciclo completo configurado e falha se a cobertura agregada ficar abaixo de 80%.
+- Abra `target/site/jacoco/index.html` e confira `Line`, `Branch`, cobertura por classe e pacote.
+
+Se o projeto possuir testes de integração, execute-os conforme o plugin e o perfil Maven adotados; Docker é obrigatório para Testcontainers.
 
 ## Execução e relato
 
-- Execute `mvn test` para a suíte unitária quando o ambiente permitir.
-- Execute os testes de integração e relatório de cobertura apropriados quando ferramentas e infraestrutura estiverem disponíveis.
-- Informe comandos executados, resultado observado, cobertura medida (se houver) e limitações, como indisponibilidade de Docker ou broker.
-- Não declare que testes passaram ou que existe integração real sem execução efetiva.
+- Execute `mvn test` ou `mvn clean test` para unitários.
+- Execute `mvn clean verify` para reportar e validar o limite.
+- Informe comando, resultado, cobertura observada e limitações de Docker/broker.
+- Não alegue cobertura ou integração real sem execução efetiva.
 
 ## Critérios de aceite
 
-- Domínio e serviços de aplicação têm testes unitários abrangentes para sucesso, erros e branches relevantes.
-- Testes unitários permanecem isolados de banco, Kafka e Spring quando esses componentes não são o objeto do teste.
-- Persistência é validada com banco real em testes de integração, preferencialmente via Testcontainers quando viável.
-- Produtores e consumidores de eventos têm testes adequados ao nível unitário e, quando solicitado/viável, integração com broker.
-- A meta sugerida de 80% é medida e reportada, sem alegações não verificadas.
-- A skill não altera por conta própria a aplicação, build ou dependências.
+- Domínio e serviços têm testes abrangentes para sucesso, falha e branches relevantes.
+- Eventos são publicados apenas em transições válidas e sucesso da operação.
+- Persistência real é testada por integração quando disponível.
+- JaCoCo gera relatório e pode aplicar o limite de 80%.
+- Nenhuma exclusão artificial ou alegação não medida é usada para atingir cobertura.
