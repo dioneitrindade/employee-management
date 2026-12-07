@@ -33,7 +33,9 @@ class EmployeeEventConsumerTest {
     @Test
     void persistsCreatedEventInHistory() throws Exception {
         var event = new EmployeeCreatedEvent("event-1", Instant.parse("2026-01-01T00:00:00Z"), 7L);
+
         consumer.consumeCreated(objectMapper.writeValueAsString(event));
+
         verify(history).recordIfAbsent(any(EmployeeEventHistory.class));
     }
 
@@ -41,7 +43,9 @@ class EmployeeEventConsumerTest {
     void persistsStatusTransitionInHistory() throws Exception {
         var event = new EmployeeStatusChangedEvent("event-2", Instant.parse("2026-01-01T00:00:00Z"),
                 7L, EmployeeStatus.ACTIVE, EmployeeStatus.INACTIVE);
+
         consumer.consumeStatusChanged(objectMapper.writeValueAsString(event));
+
         verify(history).recordIfAbsent(any(EmployeeEventHistory.class));
     }
 
@@ -54,7 +58,8 @@ class EmployeeEventConsumerTest {
     @Test
     void rejectsStatusEventWithoutTransitionStatuses() throws Exception {
         var event = new EmployeeStatusChangedEvent("event-3", EmployeeStatusChangedEvent.TYPE,
-                EmployeeStatusChangedEvent.VERSION, Instant.parse("2026-01-01T00:00:00Z"), 7L, null, null);
+                EmployeeStatusChangedEvent.VERSION, Instant.parse("2026-01-01T00:00:00Z"),
+                7L, null, null);
 
         assertThrows(IllegalStateException.class,
                 () -> consumer.consumeStatusChanged(objectMapper.writeValueAsString(event)));
@@ -62,12 +67,22 @@ class EmployeeEventConsumerTest {
     }
 
     @Test
-    void treatsDuplicateAsIdempotentThroughHistoryPort() throws Exception {
+    void treatsDuplicateCreatedEventAsIdempotent() throws Exception {
         var event = new EmployeeCreatedEvent("event-4", Instant.parse("2026-01-01T00:00:00Z"), 7L);
         when(history.recordIfAbsent(any(EmployeeEventHistory.class))).thenReturn(false);
 
         consumer.consumeCreated(objectMapper.writeValueAsString(event));
 
         verify(history).recordIfAbsent(any(EmployeeEventHistory.class));
+    }
+
+    @Test
+    void historyFailureIsPropagatedForRetry() throws Exception {
+        var event = new EmployeeCreatedEvent("event-5", Instant.parse("2026-01-01T00:00:00Z"), 7L);
+        when(history.recordIfAbsent(any(EmployeeEventHistory.class)))
+                .thenThrow(new IllegalStateException("database unavailable"));
+
+        assertThrows(IllegalStateException.class,
+                () -> consumer.consumeCreated(objectMapper.writeValueAsString(event)));
     }
 }

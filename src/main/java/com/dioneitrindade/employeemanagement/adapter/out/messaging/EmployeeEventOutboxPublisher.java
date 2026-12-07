@@ -34,15 +34,43 @@ public class EmployeeEventOutboxPublisher {
     @Scheduled(fixedDelayString = "${app.kafka.outbox.poll-interval-ms:1000}")
     public void publishPendingEvents() {
         for (PendingEmployeeEvent event : outbox.findPending()) {
+            var topic = topicFor(event);
+            var started = System.nanoTime();
             try {
-                kafkaTemplate.send(topicFor(event), event.employeeId().toString(), event.payload())
+                log.atInfo()
+                        .addKeyValue("event", "kafka.message.publish.started")
+                        .addKeyValue("messaging.system", "kafka")
+                        .addKeyValue("messaging.destination.name", topic)
+                        .addKeyValue("event.type", event.eventType())
+                        .addKeyValue("event.id", event.eventId())
+                        .log("Publishing employee event");
+                var result = kafkaTemplate.send(topic, event.employeeId().toString(), event.payload())
                         .get(10, TimeUnit.SECONDS);
                 outbox.markPublished(event.eventId());
-                log.info("employee.event.published eventType={} eventId={} employeeId={}",
-                        event.eventType(), event.eventId(), event.employeeId());
+                log.atInfo()
+                        .addKeyValue("event", "kafka.message.published")
+                        .addKeyValue("messaging.system", "kafka")
+                        .addKeyValue("messaging.destination.name", topic)
+                        .addKeyValue("messaging.kafka.partition", result.getRecordMetadata().partition())
+                        .addKeyValue("messaging.kafka.offset", result.getRecordMetadata().offset())
+                        .addKeyValue("event.type", event.eventType())
+                        .addKeyValue("event.id", event.eventId())
+                        .addKeyValue("employee.id", event.employeeId())
+                        .addKeyValue("duration_ms", (System.nanoTime() - started) / 1_000_000)
+                        .addKeyValue("outcome", "success")
+                        .log("Employee event published");
             } catch (Exception exception) {
-                log.error("employee.event.publish.failed eventType={} eventId={} employeeId={}",
-                        event.eventType(), event.eventId(), event.employeeId(), exception);
+                log.atError()
+                        .addKeyValue("event", "kafka.message.publish.failed")
+                        .addKeyValue("messaging.system", "kafka")
+                        .addKeyValue("messaging.destination.name", topic)
+                        .addKeyValue("event.type", event.eventType())
+                        .addKeyValue("event.id", event.eventId())
+                        .addKeyValue("employee.id", event.employeeId())
+                        .addKeyValue("duration_ms", (System.nanoTime() - started) / 1_000_000)
+                        .addKeyValue("outcome", "error")
+                        .setCause(exception)
+                        .log("Employee event publication failed");
                 return;
             }
         }
