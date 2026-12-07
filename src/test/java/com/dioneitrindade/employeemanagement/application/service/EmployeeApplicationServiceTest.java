@@ -13,6 +13,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,10 +41,7 @@ class EmployeeApplicationServiceTest {
     @Test
     void appendsCreatedEventAfterSuccessfulPersistence() {
         when(persistence.save(any(Employee.class))).thenReturn(employee(7L, EmployeeStatus.ACTIVE));
-
-        var result = service.create(new CreateEmployeeCommand("Ada", "ada@example.test", 2L, 3L,
-                EmployeeStatus.ACTIVE));
-
+        var result = service.create(new CreateEmployeeCommand("Ada", "ada@example.test", 2L, 3L, EmployeeStatus.ACTIVE));
         assertEquals(7L, result.id());
         var captor = ArgumentCaptor.forClass(EmployeeCreatedEvent.class);
         InOrder order = inOrder(persistence, outbox);
@@ -59,10 +57,8 @@ class EmployeeApplicationServiceTest {
     @Test
     void doesNotAppendCreatedEventWhenPersistenceFails() {
         when(persistence.save(any(Employee.class))).thenThrow(new IllegalStateException("persistence failed"));
-
         assertThrows(IllegalStateException.class, () -> service.create(
                 new CreateEmployeeCommand("Ada", "ada@example.test", 2L, 3L, EmployeeStatus.ACTIVE)));
-
         verify(outbox, never()).append(any());
     }
 
@@ -70,9 +66,7 @@ class EmployeeApplicationServiceTest {
     void appendsStatusChangedEventAfterActiveEmployeeIsPersistedAsInactive() {
         when(persistence.findById(7L)).thenReturn(Optional.of(employee(7L, EmployeeStatus.ACTIVE)));
         when(persistence.save(any(Employee.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
         service.delete(7L);
-
         var captor = ArgumentCaptor.forClass(EmployeeStatusChangedEvent.class);
         InOrder order = inOrder(persistence, outbox);
         order.verify(persistence).save(any(Employee.class));
@@ -85,9 +79,7 @@ class EmployeeApplicationServiceTest {
     @Test
     void doesNotAppendStatusEventForAlreadyInactiveEmployee() {
         when(persistence.findById(7L)).thenReturn(Optional.of(employee(7L, EmployeeStatus.INACTIVE)));
-
         service.delete(7L);
-
         verify(persistence, never()).save(any(Employee.class));
         verify(outbox, never()).append(any());
     }
@@ -95,9 +87,7 @@ class EmployeeApplicationServiceTest {
     @Test
     void doesNothingWhenEmployeeDoesNotExist() {
         when(persistence.findById(7L)).thenReturn(Optional.empty());
-
         service.delete(7L);
-
         verify(persistence, never()).save(any(Employee.class));
         verify(outbox, never()).append(any());
     }
@@ -106,16 +96,24 @@ class EmployeeApplicationServiceTest {
     void doesNotAppendStatusEventWhenDeactivationPersistenceFails() {
         when(persistence.findById(7L)).thenReturn(Optional.of(employee(7L, EmployeeStatus.ACTIVE)));
         when(persistence.save(any(Employee.class))).thenThrow(new IllegalStateException("persistence failed"));
-
         assertThrows(IllegalStateException.class, () -> service.delete(7L));
-
         verify(outbox, never()).append(any());
     }
 
     @Test
-    void returnsEmptyListsForCurrentlyUnimplementedQueries() {
-        assertEquals(java.util.List.of(), service.findAll());
-        assertEquals(java.util.List.of(), service.searchByDepartment("Engineering"));
+    void returnsAllEmployeesFromPersistence() {
+        var employees = List.of(employee(7L, EmployeeStatus.ACTIVE));
+        when(persistence.findAll()).thenReturn(employees);
+        assertEquals(employees, service.findAll());
+        verify(persistence).findAll();
+    }
+
+    @Test
+    void returnsEmployeesFilteredByDepartment() {
+        var employees = List.of(employee(7L, EmployeeStatus.ACTIVE));
+        when(persistence.searchByDepartment("Engineering")).thenReturn(employees);
+        assertEquals(employees, service.searchByDepartment("Engineering"));
+        verify(persistence).searchByDepartment("Engineering");
     }
 
     private Employee employee(Long id, EmployeeStatus status) {

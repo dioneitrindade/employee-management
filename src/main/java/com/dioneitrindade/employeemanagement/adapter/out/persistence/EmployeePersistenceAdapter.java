@@ -6,6 +6,7 @@ import com.dioneitrindade.employeemanagement.application.port.out.EmployeePersis
 import com.dioneitrindade.employeemanagement.domain.model.Employee;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -26,6 +27,16 @@ public class EmployeePersistenceAdapter implements EmployeePersistencePort {
     @Override
     public Optional<Employee> findById(Long id) {
         return repository.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    public List<Employee> findAll() {
+        return repository.findAll().stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public List<Employee> searchByDepartment(String department) {
+        return repository.searchByDepartment(department).stream().map(this::toDomain).toList();
     }
 
     private EmployeeJpaEntity toJpaEntity(Employee employee) {

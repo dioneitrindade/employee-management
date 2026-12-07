@@ -42,13 +42,13 @@ public class EmployeeApplicationService implements EmployeeUseCase {
 
     @Override
     public List<Employee> findAll() {
-        return List.of();
+        return persistence.findAll();
     }
 
     @Override
     public List<Employee> searchByDepartment(String department) {
         log.debug("employee.search.started department={}", department);
-        return List.of();
+        return persistence.searchByDepartment(department);
     }
 
     @Override
