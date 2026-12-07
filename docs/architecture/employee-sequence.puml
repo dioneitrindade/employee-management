@@ -1,0 +1,71 @@
+@startuml employee-management-sequence
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #334155
+  ActorBorderColor #1D4ED8
+  LifeLineBorderColor #94A3B8
+  ParticipantBorderColor #2563EB
+  ParticipantBackgroundColor #DBEAFE
+  ParticipantFontColor #1E3A8A
+}
+
+actor "Cliente/API" as client
+participant "EmployeeController" as controller
+participant "EmployeeApplicationService" as service
+participant "Employee" as domain
+participant "EmployeePersistenceAdapter" as persistence
+database "H2/PostgreSQL" as database
+participant "EmployeeEventOutboxAdapter" as outbox
+queue "Kafka" as kafka
+participant "EmployeeEventConsumer" as consumer
+
+client -> controller: POST /employees
+activate controller
+controller -> service: createEmployee(command)
+activate service
+
+service -> domain: criar e validar funcionário
+activate domain
+domain --> service: Employee válido
+deactivate domain
+
+service -> persistence: save(employee)
+activate persistence
+persistence -> database: INSERT employee
+activate database
+database --> persistence: registro persistido
+deactivate database
+persistence --> service: Employee persistido
+deactivate persistence
+
+service -> outbox: registrar evento no outbox
+activate outbox
+outbox -> database: INSERT employee event outbox
+activate database
+database --> outbox: evento pendente
+deactivate database
+outbox --> service: evento registrado
+deactivate outbox
+
+service --> controller: Employee criado
+deactivate service
+controller --> client: HTTP 201 Created
+deactivate controller
+
+outbox -> kafka: publicar EmployeeCreatedEvent
+activate kafka
+kafka --> outbox: confirmação da publicação
+deactivate kafka
+
+kafka -> consumer: entregar EmployeeCreatedEvent
+activate consumer
+consumer -> consumer: validar eventId e processar
+consumer -> database: persistir histórico do evento
+activate database
+database --> consumer: histórico registrado
+deactivate database
+consumer --> kafka: confirmação do processamento
+deactivate consumer
+
+@enduml
