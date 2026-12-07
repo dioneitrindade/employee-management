@@ -17,6 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DataJpaTest
 class EmployeePersistenceIntegrationTest {
+    private static final long SEEDED_DEPARTMENT_ID = 9001L;
+    private static final long SEEDED_POSITION_ID = 9011L;
+
     @Autowired
     private EmployeeJpaRepository employeeRepository;
 
@@ -27,13 +30,15 @@ class EmployeePersistenceIntegrationTest {
     void persistsEmployeeAndReadsItBackFromH2() {
         var now = Instant.parse("2026-01-01T00:00:00Z");
         var saved = employeeRepository.saveAndFlush(new EmployeeJpaEntity(null, "Ada", "ada@example.test",
-                2L, 3L, now, EmployeeStatus.ACTIVE));
+                SEEDED_DEPARTMENT_ID, SEEDED_POSITION_ID, now, EmployeeStatus.ACTIVE));
 
         var reloaded = employeeRepository.findById(saved.getId()).orElseThrow();
 
         assertEquals("Ada", reloaded.getName());
         assertEquals(EmployeeStatus.ACTIVE, reloaded.getStatus());
         assertEquals(now, reloaded.getCreatedAt());
+        assertEquals(SEEDED_DEPARTMENT_ID, reloaded.getDepartmentId());
+        assertEquals(SEEDED_POSITION_ID, reloaded.getPositionId());
     }
 
     @Test
