@@ -97,7 +97,7 @@ class EmployeeEventOutboxPublisherTest {
 
     private SendResult<String, String> sendResult(String topic, int partition, long offset) {
         var producerRecord = new ProducerRecord<String, String>(topic, 0, "key", "payload");
-        var metadata = new RecordMetadata(new TopicPartition(topic, partition), 0L, offset, 0L,
+        var metadata = new RecordMetadata(new TopicPartition(topic, partition), 0L, Math.toIntExact(offset), 0L,
                 "key".length(), "payload".length());
         return new SendResult<>(producerRecord, metadata);
     }
