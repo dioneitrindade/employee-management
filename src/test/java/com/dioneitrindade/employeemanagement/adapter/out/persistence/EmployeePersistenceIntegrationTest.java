@@ -14,6 +14,7 @@ import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
 class EmployeePersistenceIntegrationTest {
@@ -39,6 +40,25 @@ class EmployeePersistenceIntegrationTest {
         assertEquals(now, reloaded.getCreatedAt());
         assertEquals(SEEDED_DEPARTMENT_ID, reloaded.getDepartmentId());
         assertEquals(SEEDED_POSITION_ID, reloaded.getPositionId());
+    }
+
+    @Test
+    void listsSeededEmployeesAndCreatedEmployees() {
+        var now = Instant.parse("2026-01-01T00:00:00Z");
+        employeeRepository.saveAndFlush(new EmployeeJpaEntity(null, "Ada", "ada@example.test",
+                SEEDED_DEPARTMENT_ID, SEEDED_POSITION_ID, now, EmployeeStatus.ACTIVE));
+
+        assertTrue(employeeRepository.findAll().size() >= 3);
+    }
+
+    @Test
+    void searchesEmployeesByDepartmentNameIgnoringCase() {
+        var now = Instant.parse("2026-01-01T00:00:00Z");
+        employeeRepository.saveAndFlush(new EmployeeJpaEntity(null, "Ada", "ada@example.test",
+                SEEDED_DEPARTMENT_ID, SEEDED_POSITION_ID, now, EmployeeStatus.ACTIVE));
+
+        assertTrue(employeeRepository.searchByDepartment("engineering test").stream()
+                .anyMatch(employee -> "Ada".equals(employee.getName())));
     }
 
     @Test
